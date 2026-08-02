@@ -1,1 +1,831 @@
-https://mcsh2366.my.canva.site/
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>班級多科目作業管理系統 v4.1 修正版</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        :root { --sidebar-width: 260px; }
+        body { background-color: #f4f6f9; font-family: system-ui, -apple-system, sans-serif; overflow-x: hidden; }
+        
+        /* 側邊欄定位修正 */
+        .sidebar { 
+            width: var(--sidebar-width); 
+            height: 100vh; 
+            position: fixed; 
+            top: 0; 
+            left: 0; 
+            z-index: 1040; 
+            background-color: #2c3e50; 
+            transition: transform 0.3s ease; 
+        }
+        
+        .main-content { 
+            margin-left: var(--sidebar-width); 
+            min-height: 100vh; 
+            transition: margin-left 0.3s ease; 
+        }
+        
+        /* 響應式手機版樣式修正 */
+        @media (max-width: 768px) {
+            .sidebar { 
+                transform: translateX(-100%); 
+            }
+            .sidebar.active { 
+                transform: translateX(0); 
+            }
+            .main-content { 
+                margin-left: 0; 
+            }
+        }
+        
+        .page-section { display: none; }
+        .page-section.active { display: block; }
+        .table-responsive { background: white; border-radius: 8px; }
+        .btn-status-toggle { min-width: 110px; font-weight: bold; }
+        
+        /* 手機版遮罩 */
+        .sidebar-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.4);
+            z-index: 1030;
+        }
+        .sidebar-overlay.active { display: block; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <nav class="sidebar d-flex flex-column p-3 text-white shadow" id="sidebarContainer">
+        <a href="#" class="d-flex align-items-center mb-3 text-white text-decoration-none">
+            <i class="bi bi-collection-check-fill me-2 fs-3 text-warning"></i>
+            <span class="fs-4 fw-bold">作業管理系統</span>
+        </a>
+        <hr>
+        
+        <div class="mb-3">
+            <label class="form-label text-warning small fw-bold"><i class="bi bi-house-door"></i> 當前管理班級</label>
+            <select class="form-select bg-dark text-white border-secondary" id="globalClassSelect">
+                </select>
+        </div>
+        
+        <ul class="nav nav-pills flex-column mb-auto" id="sidebarMenu">
+            <li class="nav-item mb-1">
+                <a href="#" class="nav-link text-white active" data-target="dashboard">
+                    <i class="bi bi-speedometer2 me-2"></i> 首頁與統計大表
+                </a>
+            </li>
+            <li class="nav-item mb-1">
+                <a href="#" class="nav-link text-white" data-target="homework-input">
+                    <i class="bi bi-pencil-square me-2"></i> 今日作業登記
+                </a>
+            </li>
+            <li class="nav-item mb-1">
+                <a href="#" class="nav-link text-white" data-target="range-report">
+                    <i class="bi bi-calendar-range me-2"></i> 跨日期區間報表
+                </a>
+            </li>
+            <li class="nav-item mb-1">
+                <a href="#" class="nav-link text-white" data-target="student-management">
+                    <i class="bi bi-people me-2"></i> 學生與班級設定
+                </a>
+            </li>
+        </ul>
+        <hr>
+        <div class="text-white-50 small">三態穩定修正版 v4.1</div>
+    </nav>
+
+    <div class="main-content d-flex flex-column">
+        <header class="navbar navbar-expand-lg navbar-light bg-white shadow-sm px-4 py-2">
+            <button class="btn btn-outline-dark me-2" id="sidebarToggle">
+                <i class="bi bi-list"></i>
+            </button>
+            <div class="d-flex align-items-center gap-3">
+                <span class="badge bg-primary fs-6" id="currentClassBadge">未選擇班級</span>
+                <div class="input-group input-group-sm" style="width: 200px;">
+                    <span class="input-group-text bg-light"><i class="bi bi-calendar3"></i> 今日</span>
+                    <input type="date" class="form-control" id="globalDateInput">
+                </div>
+            </div>
+            <div class="ms-auto text-muted small d-none d-sm-block">
+                <i class="bi bi-shield-check"></i> 三態：合格/不合格/未交
+            </div>
+        </header>
+
+        <main class="container-fluid p-4" id="mainApp">
+            
+            <section id="dashboard" class="page-section active">
+                <div class="row g-3 mb-4">
+                    <div class="col-12 col-sm-4">
+                        <div class="card border-0 border-start border-primary border-4 shadow-sm bg-white">
+                            <div class="card-body">
+                                <div class="text-muted small fw-bold text-uppercase">學生總人數</div>
+                                <div class="h3 mb-0 fw-bold text-dark" id="dashTotalStudents">0 人</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-sm-4">
+                        <div class="card border-0 border-start border-warning border-4 shadow-sm bg-white">
+                            <div class="card-body">
+                                <div class="text-muted small fw-bold text-uppercase">今日檢查科目數</div>
+                                <div class="h3 mb-0 fw-bold text-dark" id="dashTotalSubjects">0 科</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-sm-4">
+                        <div class="card border-0 border-start border-success border-4 shadow-sm bg-white">
+                            <div class="card-body">
+                                <div class="text-muted small fw-bold text-uppercase">今日完全合格率</div>
+                                <div class="h3 mb-0 fw-bold text-dark" id="dashAllClearRate">0%</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card shadow-sm mb-4 border-start border-info border-4">
+                    <div class="card-header bg-info text-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0 fw-bold"><i class="bi bi-person-bounding-box"></i> 個別學生狀況查詢 & 家長私訊</h5>
+                        <button class="btn btn-sm btn-light text-info fw-bold" id="btnCopyPrivateMessage"><i class="bi bi-send-fill"></i> 複製私訊家長文字</button>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3 align-items-center mb-3">
+                            <div class="col-12 col-sm-4">
+                                <label for="studentQuerySelect" class="form-label fw-bold text-secondary">請選擇學生：</label>
+                                <select class="form-select border-info" id="studentQuerySelect"></select>
+                            </div>
+                        </div>
+                        <div class="row g-2" id="studentSingleStatusResult"></div>
+                    </div>
+                </div>
+
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0"><i class="bi bi-grid-3x3-gap"></i> 當日全班作業繳交統計大表</h5>
+                        <button class="btn btn-sm btn-outline-light" id="btnCopyReport"><i class="bi bi-copy"></i> 複製全班 LINE 班群通報</button>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-bordered align-middle mb-0 text-center" id="matrixTable"></table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card shadow-sm">
+                    <div class="card-header bg-danger text-white fw-bold">
+                        <i class="bi bi-exclamation-octagon"></i> 各科未完整繳交名單摘要
+                    </div>
+                    <div class="card-body" id="dashSummaryContainer"></div>
+                </div>
+            </section>
+
+            <section id="homework-input" class="page-section">
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header bg-secondary text-white fw-bold">
+                        <i class="bi bi-tags"></i> 1. 設定今日要檢查的作業科目
+                    </div>
+                    <div class="card-body">
+                        <form id="subjectForm" class="row g-2 align-items-center">
+                            <div class="col-auto">
+                                <input type="text" class="form-control" id="inputSubjectName" placeholder="例如：國文習作" required>
+                            </div>
+                            <div class="col-auto">
+                                <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg"></i> 新增科目</button>
+                            </div>
+                        </form>
+                        <div id="subjectBadgeContainer" class="d-flex flex-wrap gap-2 mt-3"></div>
+                    </div>
+                </div>
+
+                <div class="card shadow-sm">
+                    <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <span class="fw-bold text-secondary"><i class="bi bi-check2-all"></i> 2. 變更學生狀態 (點擊狀態按鈕可循環切換)</span>
+                        <div id="subjectSwitchRadioGroup" class="btn-group btn-group-sm" role="group"></div>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th style="width: 20%">座號</th>
+                                        <th style="width: 40%">姓名</th>
+                                        <th style="width: 40%">狀態變更（點擊切換）</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="homeworkInputTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="range-report" class="page-section">
+                <div class="card shadow-sm mb-4 border-start border-primary border-4">
+                    <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0 fw-bold"><i class="bi bi-calendar-range"></i> 跨日期區間異常統計報表</h5>
+                        <button class="btn btn-sm btn-light text-primary fw-bold" id="btnCopyRangeReport"><i class="bi bi-copy"></i> 複製此區間 LINE 催交通報</button>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3 align-items-end mb-4">
+                            <div class="col-6 col-sm-3">
+                                <label class="form-label fw-bold text-secondary">開始日期</label>
+                                <input type="date" class="form-control border-primary" id="reportStartDate">
+                            </div>
+                            <div class="col-6 col-sm-3">
+                                <label class="form-label fw-bold text-secondary">結束日期</label>
+                                <input type="date" class="form-control border-primary" id="reportEndDate">
+                            </div>
+                            <div class="col-12 col-sm-4">
+                                <button type="button" class="btn btn-primary w-100 fw-bold" id="btnGenerateRangeReport">
+                                    <i class="bi bi-play-circle-fill"></i> 產生統計報表
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-hover align-middle mb-0">
+                                <thead class="table-dark text-center">
+                                    <tr>
+                                        <th style="width: 15%">座號</th>
+                                        <th style="width: 20%">姓名</th>
+                                        <th style="width: 25%">區間未完美率 (未交+不合格)</th>
+                                        <th style="width: 40%">詳細未完成項目明細</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="rangeReportTableBody">
+                                    <tr><td colspan="4" class="text-center p-4 text-muted">請設定上方起訖日期，並點擊「產生統計報表」按鈕。</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="student-management" class="page-section">
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header bg-info text-white fw-bold"><i class="bi bi-gear-fill"></i> 班級維護管理</div>
+                    <div class="card-body">
+                        <form id="classActionForm" class="row g-2 align-items-center">
+                            <div class="col-auto"><input type="text" class="form-control" id="inputClassName" placeholder="例如 705" required></div>
+                            <div class="col-auto"><button type="submit" class="btn btn-info text-white"><i class="bi bi-plus-circle"></i> 新增班級</button></div>
+                            <div class="col-auto ms-auto d-flex gap-2">
+                                <button type="button" class="btn btn-warning btn-sm text-dark fw-bold" id="btnEditClassName"><i class="bi bi-pencil-square"></i> 修改名稱</button>
+                                <button type="button" class="btn btn-outline-danger btn-sm" id="btnDeleteCurrentClass"><i class="bi bi-trash"></i> 刪除整個班級</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header bg-secondary text-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <span><i class="bi bi-person-plus-fill"></i> 學生名冊建立與編輯</span>
+                        <div class="d-flex gap-2">
+                            <input type="file" id="csvFileInput" accept=".csv" class="d-none">
+                            <button class="btn btn-sm btn-light" id="btnTriggerCsv"><i class="bi bi-file-earmark-arrow-up"></i> 匯入 CSV</button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <form id="studentForm" class="row g-3 align-items-end">
+                            <input type="hidden" id="studentIdHidden">
+                            <div class="col-6 col-sm-3">
+                                <label class="form-label fw-bold">座號</label>
+                                <input type="number" class="form-control" id="inputSeatNum" required min="1">
+                            </div>
+                            <div class="col-6 col-sm-5">
+                                <label class="form-label fw-bold">姓名</label>
+                                <input type="text" class="form-control" id="inputName" required>
+                            </div>
+                            <div class="col-12 col-sm-4"><button type="submit" class="btn btn-primary w-100" id="btnSubmitForm">新增學生</button></div>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="row g-2 mb-3"><div class="col"><input type="text" class="form-control" id="searchBar" placeholder="搜尋學生..."></div></div>
+                <div class="card shadow-sm">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light"><tr><th>座號</th><th>姓名</th><th class="text-center">操作</th></tr></thead>
+                            <tbody id="studentConfigTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        class UpgradedSchoolModel {
+            constructor() {
+                this.storageKey = 'advanced_homework_manager_v4.1';
+                this.data = this.loadFromStorage();
+            }
+
+            loadFromStorage() {
+                const localData = localStorage.getItem(this.storageKey);
+                if (localData) return JSON.parse(localData);
+                return { currentClassId: "", classes: {} };
+            }
+
+            saveToStorage() { localStorage.setItem(this.storageKey, JSON.stringify(this.data)); }
+            getCurrentClassId() { return this.data.currentClassId || ""; }
+            setCurrentClassId(id) { this.data.currentClassId = id; this.saveToStorage(); }
+            getClassList() { return Object.keys(this.data.classes).map(k => ({ id: k, name: this.data.classes[k].className })); }
+            
+            addClass(id, name) {
+                if (this.data.classes[id]) return false;
+                this.data.classes[id] = { className: name, students: [], records: {} };
+                this.saveToStorage();
+                return true;
+            }
+
+            updateClassName(id, newName) {
+                if (this.data.classes[id]) { this.data.classes[id].className = newName; this.saveToStorage(); return true; }
+                return false;
+            }
+
+            deleteClass(id) {
+                delete this.data.classes[id];
+                const remaining = Object.keys(this.data.classes);
+                this.data.currentClassId = remaining.length > 0 ? remaining[0] : "";
+                this.saveToStorage();
+            }
+
+            getActiveClass() { 
+                const curId = this.getCurrentClassId();
+                return this.data.classes[curId] || { className: "", students: [], records: {} }; 
+            }
+            getStudents() { return this.getActiveClass().students || []; }
+            
+            saveStudent(studentData) {
+                const curId = this.getCurrentClassId(); if (!curId) return;
+                const cls = this.getActiveClass();
+                if (studentData.id) {
+                    const idx = cls.students.findIndex(s => s.id === studentData.id);
+                    if (idx !== -1) cls.students[idx] = { ...cls.students[idx], seat: parseInt(studentData.seat), name: studentData.name };
+                } else {
+                    cls.students.push({ id: 'std_' + Date.now(), seat: parseInt(studentData.seat), name: studentData.name });
+                }
+                cls.students.sort((a, b) => a.seat - b.seat);
+                this.saveToStorage();
+            }
+
+            deleteStudent(id) {
+                const cls = this.getActiveClass();
+                cls.students = cls.students.filter(s => s.id !== id);
+                this.saveToStorage();
+            }
+
+            getSubjectsForDate(dateStr) {
+                const cls = this.getActiveClass();
+                if (!cls.records || !cls.records[dateStr]) return [];
+                return Object.keys(cls.records[dateStr]);
+            }
+
+            addSubjectForDate(dateStr, subjectName) {
+                const curId = this.getCurrentClassId(); if (!curId) return;
+                const cls = this.getActiveClass();
+                if (!cls.records) cls.records = {};
+                if (!cls.records[dateStr]) cls.records[dateStr] = {};
+                if (!cls.records[dateStr][subjectName]) {
+                    cls.records[dateStr][subjectName] = {}; 
+                    this.saveToStorage();
+                }
+            }
+
+            deleteSubjectForDate(dateStr, subjectName) {
+                const cls = this.getActiveClass();
+                if (cls.records && cls.records[dateStr] && cls.records[dateStr][subjectName]) {
+                    delete cls.records[dateStr][subjectName];
+                    this.saveToStorage();
+                }
+            }
+
+            setHomeworkStatus(dateStr, subjectName, studentId, status) {
+                const cls = this.getActiveClass();
+                if (!cls.records || !cls.records[dateStr] || !cls.records[dateStr][subjectName]) return;
+                cls.records[dateStr][subjectName][studentId] = status;
+                this.saveToStorage();
+            }
+
+            getHomeworkStatus(dateStr, subjectName, studentId) {
+                const cls = this.getActiveClass();
+                if (!cls.records || !cls.records[dateStr] || !cls.records[dateStr][subjectName]) return "unpaid";
+                const val = cls.records[dateStr][subjectName][studentId];
+                if (val === true || val === "pass") return "pass";
+                if (val === "fail") return "fail";
+                return "unpaid";
+            }
+
+            getAllRecordedDates() {
+                const cls = this.getActiveClass();
+                return cls.records ? Object.keys(cls.records).sort() : [];
+            }
+
+            importCsv(csvText) {
+                const curId = this.getCurrentClassId(); if (!curId) return;
+                const lines = csvText.split('\n'); const cls = this.getActiveClass();
+                lines.forEach((line, idx) => {
+                    if (idx === 0 || !line.trim()) return;
+                    const cols = line.split(',');
+                    if (cols.length >= 2) {
+                        const seat = parseInt(cols[0].trim()); const name = cols[1].trim();
+                        if (!isNaN(seat) && name) {
+                            const exist = cls.students.find(s => s.seat === seat);
+                            if (exist) exist.name = name; else cls.students.push({ id: 'csv_' + idx + '_' + Date.now(), seat, name });
+                        }
+                    }
+                });
+                cls.students.sort((a,b) => a.seat - b.seat); this.saveToStorage();
+            }
+        }
+
+        class UpgradedAppController {
+            constructor(model, rootId) {
+                this.model = model; this.root = document.getElementById(rootId);
+                this.selectedDate = this.getTodayDateString();
+                this.activeInputSubject = ""; this.studentSearchKeyword = "";
+                this.initDateSelector(); this.registerUnifiedEvents(); this.refreshAll();
+            }
+
+            getTodayDateString() {
+                const d = new Date();
+                return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            }
+
+            initDateSelector() {
+                const dateEl = document.getElementById('globalDateInput'); dateEl.value = this.selectedDate;
+                dateEl.addEventListener('change', (e) => { this.selectedDate = e.target.value; this.activeInputSubject = ""; this.refreshAll(); });
+                document.getElementById('reportStartDate').value = this.selectedDate;
+                document.getElementById('reportEndDate').value = this.selectedDate;
+            }
+
+            // 🌟 選單縮回/展開控制工具
+            toggleSidebar(forceClose = false) {
+                const sidebar = document.getElementById('sidebarContainer');
+                const overlay = document.getElementById('sidebarOverlay');
+                if (window.innerWidth > 768) return; // 寬螢幕不需操控
+                
+                if (forceClose) {
+                    sidebar.classList.remove('active');
+                    overlay.classList.remove('active');
+                } else {
+                    sidebar.classList.toggle('active');
+                    overlay.classList.toggle('active');
+                }
+            }
+
+            registerUnifiedEvents() {
+                // 修正：選單點擊後，除了切換畫面，在手機版也必須立刻縮回，避免擋住功能
+                document.getElementById('sidebarMenu').addEventListener('click', (e) => {
+                    const link = e.target.closest('a'); if (!link) return; e.preventDefault();
+                    document.querySelectorAll('#sidebarMenu .nav-link').forEach(el => el.classList.remove('active'));
+                    link.classList.add('active');
+                    document.querySelectorAll('.page-section').forEach(sec => sec.classList.remove('active'));
+                    document.getElementById(link.getAttribute('data-target')).classList.add('active');
+                    
+                    this.toggleSidebar(true); // 切換頁面後自動關閉選單
+                });
+
+                // 漢堡鈕與遮罩點擊連動
+                document.getElementById('sidebarToggle').addEventListener('click', () => { this.toggleSidebar(); });
+                document.getElementById('sidebarOverlay').addEventListener('click', () => { this.toggleSidebar(true); });
+
+                document.getElementById('globalClassSelect').addEventListener('change', (e) => {
+                    this.model.setCurrentClassId(e.target.value); this.activeInputSubject = ""; this.refreshAll();
+                    document.getElementById('rangeReportTableBody').innerHTML = `<tr><td colspan="4" class="text-center p-4 text-muted">請重新點擊產生統計報表。</td></tr>`;
+                });
+
+                document.getElementById('classActionForm').addEventListener('submit', (e) => {
+                    e.preventDefault(); const name = document.getElementById('inputClassName').value.trim(); const id = 'cls_' + Date.now();
+                    if (this.model.addClass(id, name)) { this.model.setCurrentClassId(id); document.getElementById('classActionForm').reset(); alert('新班級建立成功！'); this.refreshAll(); }
+                });
+
+                document.getElementById('btnEditClassName').addEventListener('click', () => {
+                    const currentId = this.model.getCurrentClassId(); if (!currentId) return;
+                    const activeClass = this.model.getActiveClass();
+                    const newName = prompt(`請輸入「${activeClass.className}」的新名稱：`, activeClass.className);
+                    if (newName && newName.trim()) { this.model.updateClassName(currentId, newName.trim()); this.refreshAll(); }
+                });
+
+                document.getElementById('btnDeleteCurrentClass').addEventListener('click', () => {
+                    const currentId = this.model.getCurrentClassId(); if (!currentId) return;
+                    if (confirm(`⚠️ 確定要刪除整個班級嗎？`)) { this.model.deleteClass(currentId); this.refreshAll(); }
+                });
+
+                document.getElementById('subjectForm').addEventListener('submit', (e) => {
+                    e.preventDefault(); if (!this.model.getCurrentClassId()) { alert('請先新增班級！'); return; }
+                    const subName = document.getElementById('inputSubjectName').value.trim();
+                    this.model.addSubjectForDate(this.selectedDate, subName); this.activeInputSubject = subName;
+                    document.getElementById('subjectForm').reset(); this.refreshAll();
+                });
+
+                document.getElementById('subjectBadgeContainer').addEventListener('click', (e) => {
+                    const badge = e.target.closest('.badge-sub'); if (!badge) return;
+                    const subName = badge.getAttribute('data-name');
+                    if (confirm(`確定要刪除「${subName}」嗎？`)) {
+                        this.model.deleteSubjectForDate(this.selectedDate, subName);
+                        if (this.activeInputSubject === subName) this.activeInputSubject = ""; this.refreshAll();
+                    }
+                });
+
+                document.getElementById('subjectSwitchRadioGroup').addEventListener('click', (e) => {
+                    const btn = e.target.closest('.btn-check-sub'); if (!btn) return;
+                    this.activeInputSubject = btn.getAttribute('data-name'); this.renderHomeworkInputSection();
+                });
+
+                document.getElementById('homeworkInputTableBody').addEventListener('click', (e) => {
+                    const btn = e.target.closest('.btn-status-toggle');
+                    if (btn) {
+                        const stdId = btn.getAttribute('data-student-id');
+                        const currentStatus = btn.getAttribute('data-status');
+                        
+                        let nextStatus = "unpaid";
+                        if (currentStatus === "unpaid") nextStatus = "pass";
+                        else if (currentStatus === "pass") nextStatus = "fail";
+                        else if (currentStatus === "fail") nextStatus = "unpaid";
+
+                        this.model.setHomeworkStatus(this.selectedDate, this.activeInputSubject, stdId, nextStatus);
+                        this.renderHomeworkInputSection();
+                        this.renderDashboardSection();
+                    }
+                });
+
+                document.getElementById('btnGenerateRangeReport').addEventListener('click', () => { this.renderRangeReportTable(); });
+                document.getElementById('btnCopyRangeReport').addEventListener('click', () => { this.copyRangeReportToClipboard(); });
+                document.getElementById('studentQuerySelect').addEventListener('change', () => { this.renderSingleStudentStatus(); });
+                document.getElementById('btnCopyPrivateMessage').addEventListener('click', () => { this.copyPrivateParentMessage(); });
+                document.getElementById('btnCopyReport').addEventListener('click', () => { this.copyLineReportText(); });
+
+                document.getElementById('studentForm').addEventListener('submit', (e) => {
+                    e.preventDefault(); if (!this.model.getCurrentClassId()) return;
+                    const id = document.getElementById('studentIdHidden').value;
+                    const seat = document.getElementById('inputSeatNum').value;
+                    const name = document.getElementById('inputName').value;
+                    this.model.saveStudent({ id, seat, name });
+                    document.getElementById('studentForm').reset();
+                    document.getElementById('studentIdHidden').value = '';
+                    document.getElementById('btnSubmitForm').innerText = '新增學生資料';
+                    this.refreshAll();
+                });
+
+                document.getElementById('studentConfigTableBody').addEventListener('click', (e) => {
+                    const target = e.target;
+                    if (target.closest('.btn-std-edit')) {
+                        const id = target.closest('.btn-std-edit').getAttribute('data-id');
+                        const std = this.model.getStudents().find(s => s.id === id);
+                        if (std) {
+                            document.getElementById('studentIdHidden').value = std.id;
+                            document.getElementById('inputSeatNum').value = std.seat;
+                            document.getElementById('inputName').value = std.name;
+                            document.getElementById('btnSubmitForm').innerText = '儲存修改資料';
+                        }
+                    }
+                    if (target.closest('.btn-std-delete')) {
+                        const id = target.closest('.btn-std-delete').getAttribute('data-id');
+                        if (confirm('確定要刪除此學生嗎？')) { this.model.deleteStudent(id); this.refreshAll(); }
+                    }
+                });
+
+                document.getElementById('searchBar').addEventListener('input', (e) => { this.studentSearchKeyword = e.target.value; this.renderStudentManagementSection(); });
+                
+                const csvIn = document.getElementById('csvFileInput');
+                document.getElementById('btnTriggerCsv').addEventListener('click', () => { if (!this.model.getCurrentClassId()) return; csvIn.click(); });
+                csvIn.addEventListener('change', (e) => {
+                    const file = e.target.files[0]; if (!file) return;
+                    const r = new FileReader();
+                    r.onload = (evt) => { this.model.importCsv(evt.target.result); csvIn.value = ''; this.refreshAll(); };
+                    r.readAsText(file, 'UTF-8');
+                });
+            }
+
+            refreshAll() { this.renderClassSelectors(); this.renderDashboardSection(); this.renderHomeworkInputSection(); this.renderStudentManagementSection(); }
+
+            renderClassSelectors() {
+                const classes = this.model.getClassList(); const curId = this.model.getCurrentClassId();
+                const selectEl = document.getElementById('globalClassSelect');
+                if (classes.length === 0) {
+                    selectEl.innerHTML = `<option value="">-- 請先新增班級 --</option>`;
+                    document.getElementById('currentClassBadge').innerText = "尚未建立任何班級";
+                } else {
+                    selectEl.innerHTML = classes.map(c => `<option value="${c.id}" ${c.id === curId ? 'selected' : ''}>${c.name}</option>`).join('');
+                    document.getElementById('currentClassBadge').innerText = this.model.getActiveClass().className;
+                }
+            }
+
+            renderDashboardSection() {
+                const students = this.model.getStudents();
+                const subjects = this.model.getSubjectsForDate(this.selectedDate);
+                document.getElementById('dashTotalStudents').innerText = `${students.length} 人`;
+                document.getElementById('dashTotalSubjects').innerText = `${subjects.length} 科`;
+
+                const querySelect = document.getElementById('studentQuerySelect');
+                const lastVal = querySelect.value;
+                if (students.length === 0) { querySelect.innerHTML = `<option value="">-- 無學生 --</option>`; }
+                else {
+                    querySelect.innerHTML = students.map(s => `<option value="${s.id}">(${s.seat}號) ${s.name}</option>`).join('');
+                    if (lastVal && students.some(s => s.id === lastVal)) querySelect.value = lastVal;
+                }
+
+                const tableEl = document.getElementById('matrixTable');
+                if (!this.model.getCurrentClassId() || students.length === 0 || subjects.length === 0) {
+                    tableEl.innerHTML = `<tr><td class="p-4 text-muted">暫無充足資料呈現統計。</td></tr>`;
+                    document.getElementById('dashSummaryContainer').innerHTML = `<p class="text-muted mb-0">無統計資料</p>`;
+                    document.getElementById('dashAllClearRate').innerText = '0%';
+                    this.renderSingleStudentStatus(); return;
+                }
+
+                let headerHtml = `<thead><tr><th>座號</th><th>姓名</th>` + subjects.map(sub => `<th>${sub}</th>`).join('') + `</tr></thead>`;
+                let bodyHtml = `<tbody>`;
+                let totalCells = students.length * subjects.length;
+                let passCount = 0;
+
+                students.forEach(std => {
+                    bodyHtml += `<tr><td><strong>${std.seat}</strong></td><td>${std.name}</td>`;
+                    subjects.forEach(sub => {
+                        const status = this.model.getHomeworkStatus(this.selectedDate, sub, std.id);
+                        if (status === "pass") {
+                            bodyHtml += `<td><span class="badge bg-success"><i class="bi bi-check-lg"></i> 合格</span></td>`; passCount++;
+                        } else if (status === "fail") {
+                            bodyHtml += `<td><span class="badge bg-warning text-dark"><i class="bi bi-exclamation-triangle"></i> 不合格</span></td>`;
+                        } else {
+                            bodyHtml += `<td><span class="badge bg-danger"><i class="bi bi-x-lg"></i> 未交</span></td>`;
+                        }
+                    });
+                    bodyHtml += `</tr>`;
+                });
+                tableEl.innerHTML = headerHtml + bodyHtml + `</tbody>`;
+                document.getElementById('dashAllClearRate').innerText = `${Math.round((passCount / totalCells) * 100)}%`;
+
+                let summaryHtml = `<div class="row g-2">`;
+                subjects.forEach(sub => {
+                    const unpaidList = students.filter(std => this.model.getHomeworkStatus(this.selectedDate, sub, std.id) === "unpaid");
+                    const failList = students.filter(std => this.model.getHomeworkStatus(this.selectedDate, sub, std.id) === "fail");
+                    summaryHtml += `<div class="col-12 col-md-6"><div class="p-2 border rounded bg-light">`;
+                    summaryHtml += `<strong>${sub}</strong>：<br>`;
+                    summaryHtml += `<span class="text-danger small fw-bold">❌ 未交 (${unpaidList.length}人)：</span>` + (unpaidList.length ? unpaidList.map(s => `<span class="badge bg-danger me-1 mb-1">(${s.seat})${s.name}</span>`).join('') : '<span class="text-muted">無</span>') + `<br>`;
+                    summaryHtml += `<span class="text-warning small fw-bold text-dark">⚠️ 不合格 (${failList.length}人)：</span>` + (failList.length ? failList.map(s => `<span class="badge bg-warning text-dark me-1 mb-1">(${s.seat})${s.name}</span>`).join('') : '<span class="text-muted">無</span>');
+                    summaryHtml += `</div></div>`;
+                });
+                document.getElementById('dashSummaryContainer').innerHTML = summaryHtml + `</div>`;
+                this.renderSingleStudentStatus();
+            }
+
+            renderSingleStudentStatus() {
+                const stdId = document.getElementById('studentQuerySelect').value;
+                const container = document.getElementById('studentSingleStatusResult');
+                const subjects = this.model.getSubjectsForDate(this.selectedDate);
+                if (!stdId || subjects.length === 0) { container.innerHTML = `<div class="col text-muted small">本日無點名資料。</div>`; return; }
+
+                let html = '<div class="col-12"><div class="p-2 border rounded bg-light">';
+                subjects.forEach(sub => {
+                    const status = this.model.getHomeworkStatus(this.selectedDate, sub, stdId);
+                    let badgeStr = status === "pass" ? `<span class="badge bg-success">合格</span>` : (status === "fail" ? `<span class="badge bg-warning text-dark">不合格 (需訂正)</span>` : `<span class="badge bg-danger">未交</span>`);
+                    html += `<div class="mb-1">${sub}：${badgeStr}</div>`;
+                });
+                container.innerHTML = html + `</div></div>`;
+            }
+
+            copyPrivateParentMessage() {
+                const stdId = document.getElementById('studentQuerySelect').value;
+                const students = this.model.getStudents();
+                const target = students.find(s => s.id === stdId);
+                const subjects = this.model.getSubjectsForDate(this.selectedDate);
+                if (!target || subjects.length === 0) return;
+
+                let text = `家長您好，以下是孩子【${target.name}】今日 (${this.selectedDate}) 的作業檢查狀況：\n`;
+                text += `----------------------------------\n`;
+                subjects.forEach(sub => {
+                    const status = this.model.getHomeworkStatus(this.selectedDate, sub, stdId);
+                    const statusTxt = status === "pass" ? "🟢 合格過關" : (status === "fail" ? "🟡 不合格 (需重新訂正)" : "❌ 當日缺交");
+                    text += ` 📝 ${sub}：${statusTxt}\n`;
+                });
+                text += `----------------------------------\n再麻煩家長協助提醒並督促孩子，謝謝配合。`;
+                navigator.clipboard.writeText(text).then(() => alert('私訊文字已複製！'));
+            }
+
+            copyLineReportText() {
+                const subjects = this.model.getSubjectsForDate(this.selectedDate);
+                const students = this.model.getStudents();
+                if (subjects.length === 0 || students.length === 0) return;
+
+                let text = `【${this.model.getActiveClass().className} 今日 (${this.selectedDate}) 作業異常通報】\n`;
+                text += `=========================\n`;
+                subjects.forEach(sub => {
+                    const unpaid = students.filter(s => this.model.getHomeworkStatus(this.selectedDate, sub, s.id) === "unpaid");
+                    const fail = students.filter(s => this.model.getHomeworkStatus(this.selectedDate, sub, s.id) === "fail");
+                    text += `📚 [${sub}]\n`;
+                    text += ` ❌ 未交：` + (unpaid.length ? unpaid.map(s => `${s.seat}號${s.name}`).join('、') : '無') + `\n`;
+                    text += ` ⚠️ 需訂正：` + (fail.length ? fail.map(s => `${s.seat}號${s.name}`).join('、') : '無') + `\n\n`;
+                });
+                text += `=========================\n請家長今晚叮嚀孩子完成與修正。謝謝！`;
+                navigator.clipboard.writeText(text).then(() => alert('全班通報已複製！'));
+            }
+
+            renderHomeworkInputSection() {
+                const subjects = this.model.getSubjectsForDate(this.selectedDate);
+                const badgeContainer = document.getElementById('subjectBadgeContainer');
+                badgeContainer.innerHTML = subjects.length ? subjects.map(sub => `<span class="badge bg-dark p-2 badge-sub" style="cursor:pointer;" data-name="${sub}">${sub} <i class="bi bi-trash text-warning ms-1"></i></span>`).join('') : `<span class="text-muted small">今日尚無科目</span>`;
+
+                const radioGroup = document.getElementById('subjectSwitchRadioGroup');
+                if (!subjects.length) { radioGroup.innerHTML = ''; this.activeInputSubject = ""; }
+                else {
+                    if (!this.activeInputSubject || !subjects.includes(this.activeInputSubject)) this.activeInputSubject = subjects[0];
+                    radioGroup.innerHTML = subjects.map(sub => `<button type="button" class="btn btn-outline-secondary btn-check-sub ${this.activeInputSubject === sub ? 'active' : ''}" data-name="${sub}">${sub}</button>`).join('');
+                }
+
+                const tbody = document.getElementById('homeworkInputTableBody'); const students = this.model.getStudents();
+                if (!this.activeInputSubject || !students.length) { tbody.innerHTML = `<tr><td colspan="3" class="text-center p-4 text-muted">請先設定班級、學生與今日科目。</td></tr>`; return; }
+
+                tbody.innerHTML = students.map(std => {
+                    const status = this.model.getHomeworkStatus(this.selectedDate, this.activeInputSubject, std.id);
+                    let btnHtml = '';
+                    if (status === "pass") btnHtml = `<button class="btn btn-sm btn-success btn-status-toggle shadow-sm" data-student-id="${std.id}" data-status="pass"><i class="bi bi-check-circle-fill"></i> 合格 🟢</button>`;
+                    else if (status === "fail") btnHtml = `<button class="btn btn-sm btn-warning text-dark btn-status-toggle shadow-sm" data-student-id="${std.id}" data-status="fail"><i class="bi bi-exclamation-triangle-fill"></i> 不合格 🟡</button>`;
+                    else btnHtml = `<button class="btn btn-sm btn-danger btn-status-toggle shadow-sm" data-student-id="${std.id}" data-status="unpaid"><i class="bi bi-x-circle-fill"></i> 未交 ❌</button>`;
+
+                    return `<tr><td><strong>${std.seat} 號</strong></td><td>${std.name}</td><td>${btnHtml}</td></tr>`;
+                }).join('');
+            }
+
+            calculateRangeData() {
+                const students = this.model.getStudents();
+                const start = document.getElementById('reportStartDate').value;
+                const end = document.getElementById('reportEndDate').value;
+                if (!start || !end || start > end) return { error: '請設定正確日期區間！', data: [] };
+
+                const allDates = this.model.getAllRecordedDates();
+                const targetDates = allDates.filter(d => d >= start && d <= end);
+
+                const result = students.map(std => {
+                    let unperfectCount = 0; let details = [];
+                    targetDates.forEach(dStr => {
+                        this.model.getSubjectsForDate(dStr).forEach(sub => {
+                            const status = this.model.getHomeworkStatus(dStr, sub, std.id);
+                            if (status !== "pass") {
+                                unperfectCount++;
+                                const shortD = dStr.substring(5).replace('-', '/');
+                                const icon = status === "fail" ? "🟡" : "❌";
+                                details.push(`${shortD}${icon}(${sub})`);
+                            }
+                        });
+                    });
+                    return { seat: std.seat, name: std.name, count: unperfectCount, details };
+                });
+                result.sort((a,b) => b.count - a.count || a.seat - b.seat);
+                return { error: null, data: result, targetDates };
+            }
+
+            renderRangeReportTable() {
+                const tbody = document.getElementById('rangeReportTableBody');
+                const { error, data, targetDates } = this.calculateRangeData();
+                if (error) { alert(error); return; }
+                if (!targetDates.length) { tbody.innerHTML = `<tr><td colspan="4" class="text-center p-4 text-warning">此區間內查無任何點名登記資料。</td></tr>`; return; }
+
+                tbody.innerHTML = data.map(row => {
+                    let dHtml = row.count === 0 ? `<span class="text-success small fw-bold">✨ 全勤合格過關</span>` : row.details.map(d => `<span class="badge bg-light text-dark border border-secondary-subtle me-1 mb-1">${d}</span>`).join('');
+                    return `<tr class="${row.count > 0 ? '' : 'table-success bg-opacity-25'}"><td class="text-center">${row.seat}</td><td class="text-center">${row.name}</td><td class="text-center fw-bold text-danger">${row.count} 次</td><td>${dHtml}</td></tr>`;
+                }).join('');
+            }
+
+            copyRangeReportToClipboard() {
+                const start = document.getElementById('reportStartDate').value; const end = document.getElementById('reportEndDate').value;
+                const { error, data, targetDates } = this.calculateRangeData();
+                if (error || !targetDates.length) return;
+
+                let text = `【${this.model.getActiveClass().className} 區間作業未完成催繳通報】\n📅 區間：${start} ~ ${end}\n`;
+                text += `註：❌代表未交，🟡代表不合格需訂正\n=========================\n`;
+                const slackers = data.filter(r => r.count > 0);
+                if (!slackers.length) text += `✨ 本階段全班完美過關！\n`;
+                else {
+                    slackers.forEach(s => { text += `👤 [${s.seat}號 ${s.name}] 累計異常 ${s.count} 次\n   明細：${s.details.join('、')}\n\n`; });
+                }
+                text += `=========================\n請家長共同協助叮嚀孩子完成補交。謝謝！`;
+                navigator.clipboard.writeText(text).then(() => alert('區間通報已複製！'));
+            }
+
+            renderStudentManagementSection() {
+                const students = this.model.getStudents(); const tbody = document.getElementById('studentConfigTableBody');
+                if (!this.model.getCurrentClassId()) { tbody.innerHTML = `<tr><td colspan="3" class="text-center">請先建立班級。</td></tr>`; return; }
+                let filtered = [...students];
+                if (this.studentSearchKeyword.trim()) {
+                    const k = this.studentSearchKeyword.toLowerCase();
+                    filtered = filtered.filter(s => s.name.toLowerCase().includes(k) || s.seat.toString().includes(k));
+                }
+                tbody.innerHTML = filtered.length ? filtered.map(std => `<tr><td>${std.seat} 號</td><td>${std.name}</td><td class="text-center"><button class="btn btn-sm btn-outline-secondary btn-std-edit" data-id="${std.id}"><i class="bi bi-pencil"></i> 編輯</button> <button class="btn btn-sm btn-outline-danger btn-std-delete" data-id="${std.id}"><i class="bi bi-trash"></i></button></td></tr>`).join('') : `<tr><td colspan="3" class="text-center text-muted">無名冊資料。</td></tr>`;
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const model = new UpgradedSchoolModel();
+            const app = new UpgradedAppController(model, 'mainApp');
+        });
+    </script>
+</body>
+</html>
